@@ -1,0 +1,4 @@
+---
+baseline_ssh_allow_users: ["ansible"]
+baseline_firewalld_services: ["ssh"]
+baseline_chrony_servers: ["0.pool.ntp.org", "1.pool.ntp.org"]

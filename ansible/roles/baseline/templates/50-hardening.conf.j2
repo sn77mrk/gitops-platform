@@ -1,0 +1,5 @@
+# Managed by Ansible
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowUsers {{ baseline_ssh_allow_users | join(' ') }}

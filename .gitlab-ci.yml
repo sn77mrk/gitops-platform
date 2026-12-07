@@ -1,0 +1,61 @@
+stages: [lint, test, validate, build, gitops]
+
+variables:
+  IMAGE: "$CI_REGISTRY_IMAGE/orders-api"
+  KUSTOMIZE_VERSION: "5.4.3"
+  KUBECONFORM_VERSION: "0.6.7"
+
+default:
+  image: python:3.12-slim
+  before_script:
+    - pip install --quiet -r requirements-dev.txt
+
+yamllint:
+  stage: lint
+  script:
+    - yamllint -c .yamllint .
+
+ansible-lint:
+  stage: lint
+  script:
+    - cd ansible && ansible-playbook --syntax-check site.yml && ansible-lint site.yml
+
+unit-tests:
+  stage: test
+  script:
+    - pytest -q
+
+kustomize-kubeconform:
+  stage: validate
+  needs: [unit-tests]
+  script:
+    - apt-get update -qq && apt-get install -y -qq curl >/dev/null
+    - curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz -C /usr/local/bin kustomize
+    - curl -sSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
+    - sh scripts/validate_manifests.sh
+
+build-image:
+  stage: build
+  needs: [kustomize-kubeconform]
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  before_script: []
+  script:
+    - /kaniko/executor --context "$CI_PROJECT_DIR" --dockerfile Dockerfile --destination "$IMAGE:dev-${CI_COMMIT_SHORT_SHA}"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# GitOps: CI only changes the dev overlay in Git; Argo CD deploys it.
+# prod is promoted by a reviewed merge request that edits k8s/overlays/prod.
+bump-dev-tag:
+  stage: gitops
+  needs: [build-image]
+  before_script: []
+  script:
+    - 'sed -i "s/newTag: .*/newTag: dev-${CI_COMMIT_SHORT_SHA}/" k8s/overlays/dev/kustomization.yaml'
+    - git config user.email "ci@example.invalid" && git config user.name "ci"
+    - git commit -am "ci: dev image tag ${CI_COMMIT_SHORT_SHA}"
+    - git push "https://oauth2:${GITOPS_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" "HEAD:${CI_DEFAULT_BRANCH}"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

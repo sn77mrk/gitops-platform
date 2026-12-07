@@ -1,0 +1,7 @@
+---
+- name: Baseline and Kubernetes prerequisites for RHEL 9 nodes
+  hosts: k8s_nodes
+  become: true
+  roles:
+    - baseline
+    - k8s_node_prereqs

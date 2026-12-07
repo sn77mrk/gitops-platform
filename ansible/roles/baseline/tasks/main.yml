@@ -1,0 +1,62 @@
+---
+- name: Apply security updates only
+  ansible.builtin.dnf:
+    name: "*"
+    security: true
+    state: latest
+    update_only: true
+  tags: [updates]
+
+- name: Install baseline packages
+  ansible.builtin.dnf:
+    name:
+      - chrony
+      - firewalld
+      - audit
+      - policycoreutils-python-utils
+    state: present
+  tags: [packages]
+
+- name: Keep SELinux enforcing
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+  tags: [selinux]
+
+- name: Configure chrony time sources
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart chronyd
+  tags: [time]
+
+- name: Harden sshd (no root login, no passwords)
+  ansible.builtin.template:
+    src: 50-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/50-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd
+  tags: [ssh]
+
+- name: Enable and start services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [chronyd, firewalld, auditd]
+  tags: [services]
+
+- name: Allow only the listed firewalld services
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ baseline_firewalld_services }}"
+  tags: [firewall]
