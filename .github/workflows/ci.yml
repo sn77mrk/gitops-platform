@@ -19,6 +19,7 @@ jobs:
         run: |
           curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz" | sudo tar xz -C /usr/local/bin kustomize
           curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | sudo tar xz -C /usr/local/bin kubeconform
+      - run: ansible-galaxy collection install -r ansible/requirements.yml
       - run: yamllint -c .yamllint .
       - run: cd ansible && ansible-playbook --syntax-check site.yml && ansible-lint site.yml
       - run: pytest -q

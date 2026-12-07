@@ -18,11 +18,13 @@ yamllint:
 ansible-lint:
   stage: lint
   script:
+    - ansible-galaxy collection install -r ansible/requirements.yml
     - cd ansible && ansible-playbook --syntax-check site.yml && ansible-lint site.yml
 
 unit-tests:
   stage: test
   script:
+    - ansible-galaxy collection install -r ansible/requirements.yml
     - pytest -q
 
 kustomize-kubeconform:

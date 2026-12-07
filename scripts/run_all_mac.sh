@@ -15,6 +15,7 @@ for tool in kustomize kubeconform; do
   command -v "$tool" >/dev/null || { echo "Missing $tool: brew install $tool"; exit 1; }
 done
 
+ansible-galaxy collection install -r ansible/requirements.yml
 pytest -q
 yamllint -c .yamllint .
 (cd ansible && ansible-playbook --syntax-check site.yml && ansible-lint site.yml)
