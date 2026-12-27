@@ -1,4 +1,9 @@
 ---
+# Pinned and taken from GitHub, so a run does not depend on Ansible Galaxy being up
 collections:
-  - name: ansible.posix
-  - name: community.general
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.2.2
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 14.1.0
