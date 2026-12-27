@@ -1,5 +1,7 @@
 # gitops-platform
 
+[![ci](https://github.com/sn77mrk/gitops-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/sn77mrk/gitops-platform/actions/workflows/ci.yml)
+
 A small GitOps setup that shows how one service moves from a commit to a Kubernetes cluster, and how the nodes under it are prepared.
 
 | Part | What it does |
