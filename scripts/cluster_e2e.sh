@@ -70,7 +70,9 @@ bad_pod_exists() {
   kubectl -n orders-dev get pods -o json |
     jq -e '.items[].status.containerStatuses[]? | select(.state.waiting.reason | IN("ErrImagePull", "ImagePullBackOff"))'
 }
-set_dev_tag() { sed -i "s/newTag: .*/newTag: $1/" "$WORK/repo/k8s/overlays/dev/kustomization.yaml"; }
+# edit <sed expression> <file>: "sed -i" is different on Linux and macOS
+edit() { sed "$1" "$2" > "$WORK/edited" && cat "$WORK/edited" > "$2"; }
+set_dev_tag() { edit "s/newTag: .*/newTag: $1/" "$WORK/repo/k8s/overlays/dev/kustomization.yaml"; }
 push() { git -C "$WORK/repo" push -q origin HEAD:main; git -C "$WORK/repo" rev-parse HEAD; }
 
 {
@@ -99,12 +101,13 @@ docker exec -u git gitea-e2e gitea admin user create --username "$GIT_USER" --pa
 curl -fsS -o /dev/null -u "$GIT_USER:$GIT_PASS" -H 'Content-Type: application/json' \
   -d '{"name":"gitops-platform"}' http://127.0.0.1:3000/api/v1/user/repos
 git init -q -b main "$WORK/repo"
-git ls-files -z | xargs -0 -I{} cp --parents {} "$WORK/repo/"
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$WORK/repo"
 git -C "$WORK/repo" config user.name e2e
 git -C "$WORK/repo" config user.email e2e@example.invalid
 git -C "$WORK/repo" remote add origin "http://$GIT_USER:$GIT_PASS@127.0.0.1:3000/$GIT_USER/gitops-platform.git"
-sed -i "s#https://github.com/sn77mrk/gitops-platform.git#http://gitea-e2e:3000/$GIT_USER/gitops-platform.git#" \
-  "$WORK"/repo/argocd/*.yaml
+for f in "$WORK"/repo/argocd/*.yaml; do
+  edit "s#https://github.com/sn77mrk/gitops-platform.git#http://gitea-e2e:3000/$GIT_USER/gitops-platform.git#" "$f"
+done
 git -C "$WORK/repo" add -A
 git -C "$WORK/repo" commit -qm "Manifests under test"
 push
@@ -149,9 +152,10 @@ say "4. release, bad release and revert, with traffic all the time"
 kubectl run probe --image="$IMAGE:$PROD_TAG" --restart=Never --command -- python -u -c '
 import json, signal, sys, time, urllib.request
 ok = bad = 0
+last = None
 versions = []
 def stop(*_):
-    print(json.dumps({"ok": ok, "failed": bad, "versions": versions}))
+    print(json.dumps({"ok": ok, "failed": bad, "versions": versions, "last": last}))
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 while True:
@@ -159,7 +163,8 @@ while True:
         with urllib.request.urlopen("http://orders-api.orders-dev/healthz", timeout=2) as r:
             v = json.load(r)["version"]
         ok += 1
-        if not versions or versions[-1] != v:
+        last = v
+        if v not in versions:  # both versions answer for a moment during a rolling update
             versions.append(v)
     except Exception as e:
         bad += 1
@@ -201,6 +206,7 @@ kubectl logs probe | tee "$RESULTS/probe.log"
 summary=$(kubectl logs probe | grep '^{' | tail -1)
 [ "$(jq -r .failed <<<"$summary")" = 0 ] || fail "no request fails during the releases"
 [ "$(jq -r '.versions | join(",")' <<<"$summary")" = "$OLD_TAG,$NEW_TAG" ] || fail "only the two good versions are served"
+[ "$(jq -r .last <<<"$summary")" = "$NEW_TAG" ] || fail "only the two good versions are served"
 pass "no request fails during release, bad release and revert" "$(jq -r .ok <<<"$summary") requests, 0 failed"
 
 say "5. a person syncs prod"

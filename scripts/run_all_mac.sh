@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the checks locally; with --cluster also starts a kind cluster with Argo CD.
+# Runs the checks locally; with --cluster also runs the GitOps flow on a kind cluster.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONFAULTHANDLER=1
@@ -30,14 +30,6 @@ mkdir -p results
 echo "Report: results/REPORT.md"
 
 if [ "${1:-}" = "--cluster" ]; then
-  for tool in kind kubectl docker; do command -v "$tool" >/dev/null || { echo "Missing $tool"; exit 1; }; done
-  kind get clusters | grep -qx gitops || kind create cluster --name gitops
-  kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-  kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-  kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
-  docker build -t ghcr.io/sn77mrk/orders-api:dev-0000000 .
-  kind load docker-image ghcr.io/sn77mrk/orders-api:dev-0000000 --name gitops
-  kubectl apply -f argocd/project.yaml -f argocd/applicationset.yaml
-  echo "Argo CD is installed. It pulls k8s/overlays/* from GitHub, so push this repo to"
-  echo "github.com/sn77mrk/gitops-platform first, then run: kubectl -n argocd get applications"
+  for tool in kind kubectl docker jq; do command -v "$tool" >/dev/null || { echo "Missing $tool"; exit 1; }; done
+  bash scripts/cluster_e2e.sh
 fi
