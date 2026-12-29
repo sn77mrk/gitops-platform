@@ -11,7 +11,7 @@ spec:
     targetRevision: main
     path: argocd
     directory:
-      include: "{project,applicationset}.yaml"
+      include: "{project,applicationset,monitoring}.yaml"
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

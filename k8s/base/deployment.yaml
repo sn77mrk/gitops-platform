@@ -40,6 +40,11 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
+          # Keep serving while the Service stops sending traffic to this pod.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: 50m

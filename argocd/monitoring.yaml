@@ -1,0 +1,82 @@
+# Prometheus from its public Helm chart, with the values kept in Git.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  description: Metrics and alerts
+  sourceRepos:
+    - https://prometheus-community.github.io/helm-charts
+  destinations:
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus
+  namespace: argocd
+spec:
+  project: monitoring
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus
+    targetRevision: 31.3.4
+    helm:
+      releaseName: prometheus
+      valuesObject:
+        alertmanager:
+          enabled: false
+        prometheus-node-exporter:
+          enabled: false
+        prometheus-pushgateway:
+          enabled: false
+        kube-state-metrics:
+          enabled: true
+        server:
+          global:
+            scrape_interval: 10s
+            scrape_timeout: 5s
+            evaluation_interval: 10s
+          persistentVolume:
+            enabled: false
+        serverFiles:
+          alerting_rules.yml:
+            groups:
+              - name: orders
+                rules:
+                  - alert: OrdersImageCannotBePulled
+                    expr: >-
+                      sum by (namespace, pod) (kube_pod_container_status_waiting_reason{namespace=~"orders-.+",
+                      reason=~"ErrImagePull|ImagePullBackOff"}) > 0
+                    for: 20s
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: "New release in {{ $labels.namespace }} cannot start, the old pods still serve"
+                  - alert: OrdersApiDown
+                    expr: >-
+                      kube_deployment_status_replicas_available{namespace=~"orders-.+", deployment="orders-api"} == 0
+                    for: 1m
+                    labels:
+                      severity: critical
+                    annotations:
+                      summary: "No orders-api pod is available in {{ $labels.namespace }}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

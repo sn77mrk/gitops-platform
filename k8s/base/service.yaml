@@ -4,6 +4,9 @@ metadata:
   name: orders-api
   labels:
     app.kubernetes.io/name: orders-api
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
 spec:
   selector:
     app.kubernetes.io/name: orders-api

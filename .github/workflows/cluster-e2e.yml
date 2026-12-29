@@ -1,0 +1,29 @@
+name: cluster-e2e
+on:
+  push:
+    branches: [main, cluster-e2e]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitops-on-kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kind
+        run: |
+          curl -sSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          sudo install -m 0755 kind /usr/local/bin/kind && rm kind
+      - run: bash scripts/cluster_e2e.sh
+      - name: Show the report
+        if: always()
+        run: cat results/CLUSTER_E2E.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cluster-e2e
+          path: results/
