@@ -4,9 +4,6 @@ metadata:
   name: orders-api
   namespace: argocd
 spec:
-  # templatePatch below is a Go template; Argo CD ignores it unless this is on.
-  goTemplate: true
-  goTemplateOptions: ["missingkey=error"]
   generators:
     - list:
         elements:
@@ -16,16 +13,16 @@ spec:
             autoSync: "false"
   template:
     metadata:
-      name: "orders-api-{{ .env }}"
+      name: orders-api-{{env}}
     spec:
       project: orders
       source:
         repoURL: https://github.com/sn77mrk/gitops-platform.git
         targetRevision: main
-        path: "k8s/overlays/{{ .env }}"
+        path: k8s/overlays/{{env}}
       destination:
         server: https://kubernetes.default.svc
-        namespace: "orders-{{ .env }}"
+        namespace: orders-{{env}}
       syncPolicy:
         syncOptions:
           - CreateNamespace=false
