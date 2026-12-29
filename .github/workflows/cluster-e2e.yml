@@ -1,7 +1,7 @@
 name: cluster-e2e
 on:
   push:
-    branches: [main, cluster-e2e]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
